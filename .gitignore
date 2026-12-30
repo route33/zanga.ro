@@ -1,0 +1,4 @@
+# Setări și fișiere locale; nu ajung în depozitul public.
+.env*
+.dev.vars*
+.wrangler/

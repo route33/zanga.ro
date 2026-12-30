@@ -1,0 +1,58 @@
+# La fiecare commit pe master, urcă folderul pagina/ la Cloudflare, pentru zanga.ro.
+name: Pagina zanga.ro
+
+on:
+  push:
+    branches: [master] # orice commit de pe ramura principală; cererile altora (pull request) nu pornesc nimic
+  workflow_dispatch: # și cu mâna: Actions → Pagina zanga.ro → Run workflow
+
+permissions:
+  contents: read # fluxul citește codul, dar nu poate schimba nimic în GitHub
+
+concurrency: pagina # două încărcări deodată s-ar putea încurca: a doua așteaptă
+
+jobs:
+  urca:
+    runs-on: ubuntu-24.04 # calculatorul dat de GitHub
+    timeout-minutes: 10 # ceva blocat nu rulează la nesfârșit
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }} # cheia, cu un singur drept: Cloudflare Pages
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }} # contul în care stă proiectul
+    steps:
+      # Codul. Versiunea e fixată prin amprentă: un nume ca „v7” poate fi mutat pe alt cod.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # cheia GitHub nu rămâne pe disc pentru pașii următori
+
+      # Întreabă Cloudflare care proiect are domeniul zanga.ro. Așa, un nume greșit nu poate suprascrie alt site.
+      - name: Găsește proiectul
+        run: |
+          set -euo pipefail
+          # Cheia ajunge la curl prin intrare, nu în linia de comandă.
+          curl -sS --max-time 30 -H @- "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects" <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN" > proiecte.json
+          # Numele proiectului și ramura care se vede la oameni.
+          gasit=$(jq -r '[.result[]? | select(.domains | index("zanga.ro")) | "\(.name) \(.production_branch)"] | first // empty' proiecte.json)
+          # Fără proiect nu urcăm nimic, dar spunem ce a răspuns Cloudflare.
+          [ -n "$gasit" ] || { jq -c .errors proiecte.json; echo "::error::Niciun proiect Cloudflare Pages nu are domeniul zanga.ro. Verifică cele două secrete și Custom domains."; exit 1; }
+          read -r nume ramura <<< "$gasit"
+          printf 'PROIECT=%s\nRAMURA=%s\n' "$nume" "$ramura" >> "$GITHUB_ENV" # pentru pasul următor
+          rm proiecte.json # nu mai e nevoie de el
+
+      - name: Urcă pagina
+        # Wrangler rulează închis într-un container și vede doar pagina/, numai de citit.
+        run: |
+          docker run --rm -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e PROIECT -e RAMURA -e WRANGLER_SEND_METRICS=false \
+            -v "$PWD/pagina:/pagina:ro" -w /tmp node:24-slim sh -ec '
+              npm install --global --no-fund --no-audit wrangler@4.177.0
+              wrangler pages deploy /pagina --project-name="$PROIECT" --branch="$RAMURA" --commit-dirty=true
+            '
+
+      - name: Verifică pagina din afară
+        run: |
+          # Cel mult un minut și jumătate, până când zanga.ro arată exact ce e în depozit.
+          for _ in $(seq 15); do
+            curl -s --max-time 10 https://zanga.ro/ | cmp -s - pagina/index.html && { echo "zanga.ro e la zi."; exit 0; }
+            sleep 6
+          done
+          echo "::error::S-a urcat, dar zanga.ro nu arată încă pagina nouă."
+          exit 1

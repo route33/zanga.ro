@@ -1,0 +1,12 @@
+# Antetele trimise de Cloudflare odată cu fiecare fișier. „/*” = toate paginile.
+/*
+  # Browserul refuză orice nu e aici: numai scriptul, fontul și imaginile din folderul acesta, nimic din altă parte, niciun formular, pagina nu poate fi pusă în alta.
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  # Un site deschis de aici nu află de unde ai venit.
+  Referrer-Policy: no-referrer
+  # Browserul nu ghicește tipul unui fișier.
+  X-Content-Type-Options: nosniff
+  # Un an, doar cu HTTPS.
+  Strict-Transport-Security: max-age=31536000
+  # Pagina nu poate cere camera, microfonul sau locația.
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
