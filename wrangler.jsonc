@@ -1,5 +1,6 @@
 {
-  // Setările paginii la Cloudflare. Numele îl pune fluxul din GitHub, după domeniul zanga.ro.
+  // Setările paginii la Cloudflare: un „Worker” care are doar fișiere.
+  "name": "zanga-ro", // numele lui la Cloudflare; domeniul zanga.ro e legat de el
   "compatibility_date": "2026-12-01", // regulile Cloudflare din ziua aceasta; nu se schimbă singure
   "workers_dev": false, // pagina se vede doar pe zanga.ro, nu și la o adresă workers.dev
   "preview_urls": false, // nici versiunile de probă nu primesc adrese publice

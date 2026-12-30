@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04 # calculatorul dat de GitHub
     timeout-minutes: 10 # ceva blocat nu rulează la nesfârșit
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }} # cheia, cu un singur drept: Workers Scripts, Edit
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }} # cheia; poate schimba numai Worker-ul zanga-ro
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }} # contul în care stă pagina
     steps:
       # Codul. Versiunea e fixată prin amprentă: un nume ca „v7” poate fi mutat pe alt cod.
@@ -24,28 +24,14 @@ jobs:
         with:
           persist-credentials: false # cheia GitHub nu rămâne pe disc pentru pașii următori
 
-      # Pagina stă la Cloudflare într-un „Worker” care are doar fișiere. Întrebăm care are domeniul zanga.ro: așa, un nume greșit nu poate suprascrie altceva.
-      - name: Găsește pagina la Cloudflare
-        run: |
-          set -euo pipefail
-          # Cheia ajunge la curl prin intrare, nu în linia de comandă.
-          curl -sS --max-time 30 -H @- "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains?hostname=zanga.ro" <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN" > raspuns.json
-          # Cheie sau cont greșit: spunem ce a răspuns Cloudflare.
-          jq -e .success raspuns.json > /dev/null || { jq -c .errors raspuns.json; echo "::error::Cloudflare a refuzat cheia. Îi trebuie dreptul Account → Workers Scripts → Edit, iar CLOUDFLARE_ACCOUNT_ID trebuie să fie al contului cu zanga.ro."; exit 1; }
-          # Numele Worker-ului legat de domeniu.
-          nume=$(jq -r '[.result[]? | select(.hostname == "zanga.ro") | .service] | first // empty' raspuns.json)
-          [ -n "$nume" ] || { echo "::error::Cheia merge, dar niciun Worker nu are domeniul zanga.ro. Vezi în Cloudflare: Workers & Pages → pagina ta → Domains."; exit 1; }
-          echo "NUME=$nume" >> "$GITHUB_ENV" # pentru pasul următor
-          rm raspuns.json # nu mai e nevoie de el
-
       - name: Urcă pagina
         # Wrangler rulează închis într-un container și vede depozitul numai de citit; lucrează pe o copie, fiindcă își scrie fișiere lângă setări.
         run: |
-          docker run --rm -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e NUME -e WRANGLER_SEND_METRICS=false \
+          docker run --rm -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e WRANGLER_SEND_METRICS=false \
             -v "$PWD:/depozit:ro" -w /tmp node:24-slim sh -ec '
               npm install --global --no-fund --no-audit wrangler@4.177.0
               mkdir lucru && cp -r /depozit/pagina /depozit/wrangler.jsonc lucru/ && cd lucru
-              wrangler deploy --name="$NUME"
+              wrangler deploy
             '
 
       - name: Verifică pagina din afară
