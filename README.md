@@ -7,3 +7,4 @@ Pagina [zanga.ro](https://zanga.ro): HTML, CSS și puțin JavaScript, fără bib
 - `wrangler.jsonc` – setările paginii la Cloudflare
 
 Fontul este [Source Sans 3](https://github.com/adobe-fonts/source-sans), licență SIL OFL 1.1. Numele și siglele Zanga și CriptAlo nu pot fi refolosite.
+
